@@ -103,7 +103,7 @@ class Diffusion(L.LightningModule):
         vocab_size=self.vocab_size,
         mask_index=self.mask_index)
     elif self.config.backbone == 'hf_dit':
-      self.backbone = transformers.AutoModelForMaskedLM.from_pretrained(
+      self.backbone = models.modeling_mdlm.MDLM.from_pretrained(
         config.eval.checkpoint_path, trust_remote_code=True)
     else:
       raise ValueError(
@@ -309,11 +309,14 @@ class Diffusion(L.LightningModule):
     assert sigma.ndim == 1, sigma.shape
     return sigma
 
-  def forward(self, x, sigma):
+  def forward(self, x, sigma, return_raw_logits=False):
     """Returns log score."""
     sigma = self._process_sigma(sigma)
     with torch.cuda.amp.autocast(dtype=torch.float32):
       logits = self.backbone(x, sigma)
+      
+    if return_raw_logits:
+      return logits
     
     if self.parameterization == 'subs':
       return self._subs_parameterization(logits=logits,
